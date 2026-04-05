@@ -6,7 +6,7 @@
 
 **Architecture:** Use a layered Python application: CLI layer for argument parsing and presentation, service layer for command orchestration and lookup resolution, and infrastructure layer for Todoist API sync transport. Keep Todoist quirks isolated in one client module. JSON schemas and exit codes should be stable and test-driven.
 
-**Tech Stack:** Python 3.11+, Typer, httpx, pytest, pytest-mock, ruff, optionally pydantic for output models if it earns its keep.
+**Tech Stack:** Python 3.11+, Typer, httpx, pytest, pytest-mock, ruff, optionally pydantic for output models if it earns its keep. CLI command name: **`tdst`**.
 
 ---
 
@@ -70,10 +70,10 @@ Use **httpx** for simple sync calls and straightforward testing/mocking.
 Keep models lightweight. Start with dataclasses or TypedDict-style structures. Pull in Pydantic only if validation/output consistency becomes painful.
 
 ### 2.5 Output strategy
-- Plain mode for humans.
-- `--json` for machines.
-- All errors to stderr.
-- stdout must remain parseable in JSON mode.
+- JSON is the default success output mode.
+- Optional plain-text mode can exist for humans, but scripts and agents should not need extra flags.
+- All errors go to stderr.
+- stdout must remain parseable JSON for successful command execution.
 
 ### 2.6 Name resolution
 Use exact matching first. If project or section lookup is ambiguous, fail with exit code 5 and force the caller to be explicit.
@@ -259,7 +259,7 @@ Cover:
 ### 9.2 CLI tests
 Use Typer `CliRunner` to verify:
 - arguments and help text
-- JSON stdout only in `--json`
+- JSON stdout by default
 - stderr on failures
 - exit codes
 
@@ -274,7 +274,7 @@ Mock Todoist sync responses to simulate:
 ### 9.4 Real-profile smoke tests
 Add a documented smoke-test script for Mac Studio:
 - `doctor`
-- `projects list --json`
+- `projects list`
 - create test task in a designated project
 - update it
 - complete or delete it
@@ -330,27 +330,44 @@ Deliverables:
 
 ## 11. Recommended initial milestones
 
-### Milestone A: “Useful read-only tool”
+### Milestone 0: Bootstrap and command contract
 Definition of done:
-- `doctor`
-- `projects list`
-- `sections list --project`
-- `tasks list --project Tobber --json`
+- package scaffold exists
+- console entrypoint is `tdst`
+- JSON is the default success output mode
+- exit code constants and top-level error handling are in place
+- README explains install + command contract
+
+### Milestone 1: Read-only core
+Definition of done:
+- `tdst doctor`
+- `tdst projects list|get`
+- `tdst sections list|get`
+- `tdst tasks list|get`
+- strict exact-match resolvers
 - tested and working on Mac Studio
 
-### Milestone B: “Safe single-task mutations”
+### Milestone 2: Safe single-task mutations
 Definition of done:
-- `tasks add`
-- `tasks update`
-- `tasks complete`
-- `tasks delete --yes`
+- `tdst tasks add`
+- `tdst tasks update`
+- `tdst tasks complete`
+- `tdst tasks delete --yes`
+- no implicit project default for writes
 - strict exit codes and tests
 
-### Milestone C: “Agent default interface”
+### Milestone 3: Batch operations and hardening
 Definition of done:
-- batch operations stable enough for Hermes/Tobber use
-- README includes copy-paste agent examples
-- reliable enough to stop using raw Todoist API snippets for common flows
+- `tdst tasks move`
+- batch result shaping is stable
+- destructive batch guardrails are implemented
+- smoke tests pass against real Todoist profile
+
+### Milestone 4: Agent adoption
+Definition of done:
+- README includes copy-paste examples for Hermes/Codex/Jancsi
+- CLI is reliable enough to replace raw Todoist API snippets for common flows
+- v0.1 release notes and install path are documented
 
 ---
 
@@ -366,7 +383,7 @@ Definition of done:
 - Create: `README.md`
 
 **Steps:**
-1. Add package metadata and console script entrypoint `todoist-agent`.
+1. Add package metadata and console script entrypoint `tdst`.
 2. Add a bare Typer app with top-level command groups.
 3. Add README install and quickstart placeholders.
 4. Verify `python -m todoist_agent_cli.main --help` or installed script works.
@@ -552,7 +569,7 @@ Definition of done:
 
 ## 13. Example command contracts
 
-### `projects list --json`
+### `projects list`
 ```json
 {
   "projects": [
@@ -566,7 +583,7 @@ Definition of done:
 }
 ```
 
-### `tasks add ... --json`
+### `tasks add ...`
 ```json
 {
   "ok": true,
@@ -596,8 +613,9 @@ Definition of done:
 ## 14. Recommendation on defaults
 
 My call:
-- Use `--json` explicitly in v1 rather than auto-detecting TTY. Auto-magic sounds cute until it breaks scripts.
-- Do **not** silently default writes to `Tobber` in the base CLI unless clearly documented. Safer to require intent in the primitive layer, then let agent wrappers provide smart defaults.
+- Use **JSON as the default output mode**. Don’t make agents ask for the sane mode every single time.
+- Do **not** silently default writes to `Tobber` in the base CLI. Require explicit project intent.
+- Use the short command name **`tdst`**.
 - Keep name lookup strict.
 - Keep command set narrow and harden it before adding workflow sugar.
 

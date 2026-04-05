@@ -6,7 +6,7 @@ We need a local-first CLI on Tormod's Mac Studio that wraps the Todoist API in a
 
 The product is not a generic end-user Todoist clone. It is an **agent tool**: optimized for Hermes, Tobber, Jancsi, Codex, and other automation flows that need dependable output, stable exit codes, safe destructive operations, and zero ambiguity.
 
-Working name: **todoist-agent-cli**.
+CLI name: **tdst**.
 
 ---
 
@@ -33,7 +33,7 @@ Build a CLI that becomes the canonical way agents on the Mac Studio interact wit
 The CLI must:
 
 1. Make common Todoist actions obvious and short.
-2. Return structured output by default or via an explicit machine mode.
+2. Return structured output by default, with predictable plain-text output available when needed.
 3. Reduce prompt complexity for all agent workflows.
 4. Be safe for destructive operations.
 5. Be scriptable, composable, and fast.
@@ -126,7 +126,7 @@ The CLI must:
 - Use Todoist API **v1 sync endpoint** as the canonical backend.
 
 ### Acceptance criteria
-- Running `todoist-agent doctor` returns success when the key is valid.
+- Running `tdst doctor` returns success when the key is valid.
 - Invalid/missing key returns non-zero exit code and short actionable message.
 
 ---
@@ -175,7 +175,7 @@ The CLI must support:
 - `tasks add`
 - content required
 - optional `--project`, `--section`, `--description`, `--label`, `--priority`, `--due`, `--deadline`
-- optional `--json` output with created task summary
+- created task summary returned in default JSON output
 
 ### Acceptance criteria
 - A task can be created in project `Tobber` by name.
@@ -204,7 +204,7 @@ The CLI must support:
 - `tasks delete <task-id...>`
 - batch support for multiple IDs
 - `--yes` or equivalent explicit destructive bypass for delete
-- optional `--json`
+- default JSON output
 
 ### Acceptance criteria
 - Delete without explicit confirmation flag fails.
@@ -235,7 +235,8 @@ The CLI must support:
 - errors to stderr
 
 ### Acceptance criteria
-- `--json` always emits valid JSON only on stdout.
+- Default stdout is valid JSON for command success responses.
+- A plain-text mode may exist, but machine-readable output is the default contract.
 - Errors never pollute JSON stdout.
 
 ---
@@ -272,14 +273,14 @@ The CLI must:
 Illustrative shape, not gospel:
 
 ```bash
-todoist-agent doctor
-todoist-agent projects list --json
-todoist-agent sections list --project Tobber --json
-todoist-agent tasks list --project Tobber --limit 50 --json
-todoist-agent tasks add "Review PRD" --project Tobber --section "CLI-kjerne" --priority 4 --json
-todoist-agent tasks update 123456 --content "Review final PRD" --json
-todoist-agent tasks complete 123456 789012 --json
-todoist-agent tasks delete 123456 --yes --json
+tdst doctor
+tdst projects list
+tdst sections list --project Tobber
+tdst tasks list --project Tobber --limit 50
+tdst tasks add "Review PRD" --project Tobber --section "CLI-kjerne" --priority 4
+tdst tasks update 123456 --content "Review final PRD"
+tdst tasks complete 123456 789012
+tdst tasks delete 123456 --yes
 ```
 
 Aliases are welcome if they stay boring and obvious.
@@ -334,16 +335,14 @@ Agents can absolutely nuke the wrong tasks if the interface is sloppy.
 
 ## 13. Open Questions
 
-1. Final language choice: Python is the pragmatic default, but should we consider Go for single-binary distribution?
-2. Should JSON be opt-in via `--json` or the default when stdout is not a TTY?
-3. Should task creation default to project `Tobber` when no project is specified, or should that only happen in agent wrappers above this CLI?
-4. Do we want newline-delimited JSON batch input in v1 or save that for v1.1?
-5. Should the CLI own higher-level workflows like inbox triage, or should those live in separate agent scripts using the primitive commands?
+1. Final language choice: Python is the pragmatic default, but should we consider Go for single-binary distribution later?
+2. Do we want newline-delimited JSON batch input in v1 or save that for v1.1?
+3. Should the CLI own higher-level workflows like inbox triage, or should those live in separate agent scripts using the primitive commands?
 
 ---
 
 ## 14. Recommendation
 
-Build v1 in **Python 3.11+** with **Typer** or **Click/Typer-style ergonomics**, a thin Todoist sync client, strict resolvers, strong JSON mode, and aggressive tests. Keep the command surface small and solid instead of sprawling.
+Build v1 in **Python 3.11+** with **Typer**, a thin Todoist sync client, strict resolvers, **JSON as the default output mode**, and aggressive tests. The binary/entry command should be **`tdst`**. Do **not** silently default writes to project `Tobber`; require explicit project intent in the base CLI. Keep the command surface small and solid instead of sprawling.
 
 That’s the right trade: boring, scriptable, maintainable.
