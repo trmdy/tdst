@@ -1,0 +1,9 @@
+"""Public exit-code contract for the CLI."""
+
+SUCCESS = 0
+USAGE_ERROR = 2
+AUTH_ERROR = 3
+REMOTE_ERROR = 4
+LOOKUP_ERROR = 5
+DESTRUCTIVE_BLOCKED = 10
+
